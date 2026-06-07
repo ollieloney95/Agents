@@ -7,8 +7,8 @@ class Consumer(Agent):
     whether to buy based on that belief relative to the current price.
     """
 
-    def __init__(self, model, wealth: float, network_weight: float = 0.3):
-        super().__init__(model)
+    def __init__(self, unique_id: int, model, wealth: float, network_weight: float = 0.3):
+        super().__init__(unique_id, model)
         self.wealth = wealth
         # Belief in brand quality: 0.0 (worthless) to 1.0 (prestige)
         self.brand_belief = 1.0
@@ -17,7 +17,6 @@ class Consumer(Agent):
         self.purchased_this_step = False
 
     def update_belief(self, direct_signal: float, neighbour_avg: float):
-        """Blend direct experience and social signal to update brand belief."""
         self.brand_belief = (
             (1 - self.network_weight) * (self.brand_belief + direct_signal)
             + self.network_weight * neighbour_avg
@@ -41,8 +40,9 @@ class Consumer(Agent):
 
         # Social signal: average belief of neighbours in the grid
         neighbours = self.model.grid.get_neighbors(self.pos, moore=True, include_center=False)
-        if neighbours:
-            neighbour_avg = sum(a.brand_belief for a in neighbours if isinstance(a, Consumer)) / len(neighbours)
+        consumer_neighbours = [a for a in neighbours if isinstance(a, Consumer)]
+        if consumer_neighbours:
+            neighbour_avg = sum(a.brand_belief for a in consumer_neighbours) / len(consumer_neighbours)
         else:
             neighbour_avg = self.brand_belief
 
@@ -51,17 +51,16 @@ class Consumer(Agent):
 
 class Brand(Agent):
     """
-    The brand controls price and actual quality.  Each step it can
-    expand volume (reducing quality) or hold.  It does not move on the grid.
+    The brand controls price and actual quality.  It does not sit on the grid.
     """
 
-    def __init__(self, model, initial_quality: float = 1.0, initial_price: float = 80.0):
-        super().__init__(model)
+    def __init__(self, unique_id: int, model, initial_quality: float = 1.0, initial_price: float = 80.0):
+        super().__init__(unique_id, model)
         self.actual_quality = initial_quality
         self.price = initial_price
         self.revenue = 0.0
 
     def step(self):
-        consumers = [a for a in self.model.agents if isinstance(a, Consumer)]
-        buyers = [c for c in consumers if c.purchased_this_step]
+        buyers = [a for a in self.model.schedule.agents
+                  if isinstance(a, Consumer) and a.purchased_this_step]
         self.revenue = len(buyers) * self.price
