@@ -1,0 +1,5 @@
+mesa>=2.3
+numpy>=1.26
+matplotlib>=3.8
+pandas>=2.1
+jupyter>=1.0
